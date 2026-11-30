@@ -36,7 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,6 +50,8 @@ import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.remote.PolylineDecoder
 import com.example.ui.components.CountdownPill
+import com.example.ui.components.InteractiveFallbackRouteMap
+import com.example.ui.components.MapsAvailabilityHelper
 import com.example.ui.components.createThemedComposeView
 import com.example.ui.theme.RedOrangePrimary
 import com.example.ui.theme.YellowPunk
@@ -72,7 +76,9 @@ import com.google.maps.android.compose.rememberCameraPositionState
 
 class RouteMapFragment : Fragment() {
 
-    private val viewModel: RouteDetailViewModel by activityViewModels()
+    private val viewModel: RouteDetailViewModel by activityViewModels {
+        (requireActivity() as RouteDetailActivity).detailViewModelFactory()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -90,21 +96,24 @@ class RouteMapFragment : Fragment() {
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
         val isTracking by viewModel.isLocationTracking.collectAsStateWithLifecycle()
 
-        val hasLocationPerm = remember {
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED ||
+        var hasLocationPerm by remember {
+            mutableStateOf(
                 ContextCompat.checkSelfPermission(
-                    context, Manifest.permission.ACCESS_COARSE_LOCATION
-                ) == PackageManager.PERMISSION_GRANTED
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED ||
+                    ContextCompat.checkSelfPermission(
+                        context, Manifest.permission.ACCESS_COARSE_LOCATION
+                    ) == PackageManager.PERMISSION_GRANTED
+            )
         }
 
         val permLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
         ) { perms ->
-            if (perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
                 perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-            ) {
+            hasLocationPerm = granted
+            if (granted) {
                 viewModel.startLocationUpdates()
             }
         }
@@ -133,6 +142,7 @@ class RouteMapFragment : Fragment() {
                 RouteMapContent(
                     content = state.data,
                     isTracking = isTracking,
+                    hasLocationPerm = hasLocationPerm,
                     onRequestLocationUpdates = {
                         permLauncher.launch(
                             arrayOf(
@@ -150,10 +160,15 @@ class RouteMapFragment : Fragment() {
     private fun RouteMapContent(
         content: RouteDetailContent,
         isTracking: Boolean,
+        hasLocationPerm: Boolean,
         onRequestLocationUpdates: () -> Unit
     ) {
         val context = LocalContext.current
         val trip = content.trip
+        val mapsAvailability = remember(context) {
+            MapsAvailabilityHelper.checkAndInit(context)
+        }
+
         val originLatLng = remember(trip.id, trip.originLat, trip.originLng) {
             LatLng(trip.originLat, trip.originLng)
         }
@@ -169,43 +184,70 @@ class RouteMapFragment : Fragment() {
         val cameraPositionState = rememberCameraPositionState {
             position = CameraPosition.fromLatLngZoom(originLatLng, 12f)
         }
+        var mapLoaded by remember { mutableStateOf(false) }
 
-        LaunchedEffect(originLatLng, destLatLng) {
+        val originMarkerState = remember { MarkerState(position = originLatLng) }
+        val destMarkerState = remember { MarkerState(position = destLatLng) }
+        LaunchedEffect(originLatLng) { originMarkerState.position = originLatLng }
+        LaunchedEffect(destLatLng) { destMarkerState.position = destLatLng }
+
+        LaunchedEffect(mapLoaded, originLatLng, destLatLng) {
+            if (!mapLoaded || !mapsAvailability.isGoogleMapsReady) return@LaunchedEffect
             runCatching {
-                val bounds = LatLngBounds.builder()
-                    .include(originLatLng)
-                    .include(destLatLng)
-                    .build()
-                cameraPositionState.move(CameraUpdateFactory.newLatLngBounds(bounds, 130))
+                if (originLatLng == destLatLng) {
+                    cameraPositionState.move(CameraUpdateFactory.newLatLngZoom(originLatLng, 14f))
+                } else {
+                    val bounds = LatLngBounds.builder()
+                        .include(originLatLng)
+                        .include(destLatLng)
+                        .build()
+                    cameraPositionState.move(CameraUpdateFactory.newLatLngBounds(bounds, 130))
+                }
             }
         }
 
+        val enableMyLocation = isTracking && hasLocationPerm
+
         Box(modifier = Modifier.fillMaxSize()) {
-            GoogleMap(
-                modifier = Modifier.fillMaxSize(),
-                cameraPositionState = cameraPositionState,
-                properties = MapProperties(isMyLocationEnabled = isTracking),
-                uiSettings = MapUiSettings(zoomControlsEnabled = true, myLocationButtonEnabled = isTracking)
-            ) {
-                Marker(
-                    state = MarkerState(position = originLatLng),
-                    title = "Asal: ${trip.originName}",
-                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
-                )
-                Marker(
-                    state = MarkerState(position = destLatLng),
-                    title = "Tujuan: ${trip.destinationName}",
-                    icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
-                )
-                Polyline(
-                    points = routePoints,
-                    color = RedOrangePrimary,
-                    width = 12f,
-                    pattern = if (isDashedFallback) listOf(Dash(22f), Gap(12f)) else null
+            if (mapsAvailability.isGoogleMapsReady) {
+                GoogleMap(
+                    modifier = Modifier.fillMaxSize(),
+                    cameraPositionState = cameraPositionState,
+                    properties = MapProperties(isMyLocationEnabled = enableMyLocation),
+                    uiSettings = MapUiSettings(
+                        zoomControlsEnabled = true,
+                        myLocationButtonEnabled = enableMyLocation
+                    ),
+                    onMapLoaded = { mapLoaded = true }
+                ) {
+                    Marker(
+                        state = originMarkerState,
+                        title = "Asal: ${trip.originName}",
+                        icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_YELLOW)
+                    )
+                    Marker(
+                        state = destMarkerState,
+                        title = "Tujuan: ${trip.destinationName}",
+                        icon = BitmapDescriptorFactory.defaultMarker(BitmapDescriptorFactory.HUE_ORANGE)
+                    )
+                    Polyline(
+                        points = routePoints,
+                        color = RedOrangePrimary,
+                        width = 12f,
+                        pattern = if (isDashedFallback) listOf(Dash(22f), Gap(12f)) else null
+                    )
+                }
+            } else {
+                InteractiveFallbackRouteMap(
+                    originLatLng = originLatLng,
+                    destLatLng = destLatLng,
+                    routePoints = routePoints,
+                    isDashedFallback = isDashedFallback,
+                    infoBannerText = mapsAvailability.fallbackReason,
+                    modifier = Modifier.fillMaxSize()
                 )
             }
 
-            // Bottom Floating Route & Live GPS HUD
             Surface(
                 shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),

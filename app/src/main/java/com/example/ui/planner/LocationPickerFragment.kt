@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,8 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.RuteKuApplication
+import com.example.ui.components.InteractiveFallbackPickerMap
+import com.example.ui.components.MapsAvailabilityHelper
 import com.example.ui.components.createThemedComposeView
 import com.example.ui.viewmodel.LocationTargetField
 import com.example.ui.viewmodel.TripPlannerViewModel
@@ -73,7 +76,9 @@ import kotlinx.coroutines.launch
 
 class LocationPickerFragment : Fragment() {
 
-    private val viewModel: TripPlannerViewModel by activityViewModels()
+    private val viewModel: TripPlannerViewModel by activityViewModels {
+        (requireActivity() as TripPlannerActivity).plannerViewModelFactory()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -92,6 +97,10 @@ class LocationPickerFragment : Fragment() {
         val container = (context.applicationContext as RuteKuApplication).container
         val state by viewModel.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
+
+        val mapsAvailability = remember(context) {
+            MapsAvailabilityHelper.checkAndInit(context)
+        }
 
         BackHandler {
             parentFragmentManager.popBackStack()
@@ -117,6 +126,11 @@ class LocationPickerFragment : Fragment() {
             position = CameraPosition.fromLatLngZoom(initialLatLng, 13.5f)
         }
 
+        val markerState = remember { MarkerState(position = initialLatLng) }
+        LaunchedEffect(selectedLatLng) {
+            markerState.position = selectedLatLng
+        }
+
         val gpsPermLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
         ) { perms ->
@@ -129,7 +143,11 @@ class LocationPickerFragment : Fragment() {
                         val latLng = LatLng(loc.latitude, loc.longitude)
                         selectedLatLng = latLng
                         selectedAddress = container.locationHelper.reverseGeocode(loc.latitude, loc.longitude)
-                        cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(latLng, 15f))
+                        if (mapsAvailability.isGoogleMapsReady) {
+                            runCatching {
+                                cameraPositionState.animate(CameraUpdateFactory.newLatLngZoom(latLng, 15f))
+                            }
+                        }
                     }
                 }
             }
@@ -166,7 +184,6 @@ class LocationPickerFragment : Fragment() {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // Geocoder Search Box
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -216,12 +233,16 @@ class LocationPickerFragment : Fragment() {
                                             val latLng = LatLng(place.latitude, place.longitude)
                                             selectedLatLng = latLng
                                             selectedAddress = place.displayName
-                                            scope.launch {
-                                                cameraPositionState.animate(
-                                                    CameraUpdateFactory.newLatLngZoom(latLng, 15f)
-                                                )
+                                            if (mapsAvailability.isGoogleMapsReady) {
+                                                scope.launch {
+                                                    runCatching {
+                                                        cameraPositionState.animate(
+                                                            CameraUpdateFactory.newLatLngZoom(latLng, 15f)
+                                                        )
+                                                    }
+                                                }
                                             }
-                                            viewModel.setPickerTarget(state.activePickerTarget)
+                                            viewModel.clearSearchResults()
                                         }
                                         .padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -244,29 +265,45 @@ class LocationPickerFragment : Fragment() {
                     }
                 }
 
-                // Interactive Google Map
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                 ) {
-                    GoogleMap(
-                        modifier = Modifier.fillMaxSize(),
-                        cameraPositionState = cameraPositionState,
-                        uiSettings = MapUiSettings(zoomControlsEnabled = false),
-                        onMapClick = { latLng ->
-                            selectedLatLng = latLng
-                            scope.launch {
-                                selectedAddress = container.locationHelper.reverseGeocode(
-                                    latLng.latitude,
-                                    latLng.longitude
-                                )
+                    if (mapsAvailability.isGoogleMapsReady) {
+                        GoogleMap(
+                            modifier = Modifier.fillMaxSize(),
+                            cameraPositionState = cameraPositionState,
+                            uiSettings = MapUiSettings(zoomControlsEnabled = false),
+                            onMapClick = { latLng ->
+                                selectedLatLng = latLng
+                                scope.launch {
+                                    selectedAddress = container.locationHelper.reverseGeocode(
+                                        latLng.latitude,
+                                        latLng.longitude
+                                    )
+                                }
                             }
+                        ) {
+                            Marker(
+                                state = markerState,
+                                title = selectedAddress.ifBlank { "Titik Terpilih" }
+                            )
                         }
-                    ) {
-                        Marker(
-                            state = MarkerState(position = selectedLatLng),
-                            title = selectedAddress.ifBlank { "Titik Terpilih" }
+                    } else {
+                        InteractiveFallbackPickerMap(
+                            selectedLatLng = selectedLatLng,
+                            infoBannerText = mapsAvailability.fallbackReason,
+                            onSelectLatLng = { latLng ->
+                                selectedLatLng = latLng
+                                scope.launch {
+                                    selectedAddress = container.locationHelper.reverseGeocode(
+                                        latLng.latitude,
+                                        latLng.longitude
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
 
@@ -288,9 +325,13 @@ class LocationPickerFragment : Fragment() {
                                             loc.latitude,
                                             loc.longitude
                                         )
-                                        cameraPositionState.animate(
-                                            CameraUpdateFactory.newLatLngZoom(latLng, 15f)
-                                        )
+                                        if (mapsAvailability.isGoogleMapsReady) {
+                                            runCatching {
+                                                cameraPositionState.animate(
+                                                    CameraUpdateFactory.newLatLngZoom(latLng, 15f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             } else {

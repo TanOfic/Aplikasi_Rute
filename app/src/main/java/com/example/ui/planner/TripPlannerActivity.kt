@@ -15,9 +15,9 @@ import com.example.ui.viewmodel.TripPlannerViewModel
 
 class TripPlannerActivity : AppCompatActivity() {
 
-    val sharedViewModel: TripPlannerViewModel by viewModels {
+    fun plannerViewModelFactory(): TripPlannerViewModel.Factory {
         val container = (application as RuteKuApplication).container
-        TripPlannerViewModel.Factory(
+        return TripPlannerViewModel.Factory(
             tripId = intent.getStringExtra(EXTRA_TRIP_ID),
             repository = container.tripRepository,
             locationHelper = container.locationHelper,
@@ -25,9 +25,16 @@ class TripPlannerActivity : AppCompatActivity() {
         )
     }
 
+    val sharedViewModel: TripPlannerViewModel by viewModels {
+        plannerViewModelFactory()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+
+        // Ensure shared ViewModel is registered in the Activity ViewModelStore before Fragments attach
+        sharedViewModel
 
         val containerView = FragmentContainerView(this).apply {
             id = R.id.planner_fragment_container

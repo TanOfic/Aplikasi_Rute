@@ -54,13 +54,17 @@ class RouteDetailActivity : AppCompatActivity() {
         intent.getStringExtra(EXTRA_TRIP_ID).orEmpty()
     }
 
-    val sharedViewModel: RouteDetailViewModel by viewModels {
+    fun detailViewModelFactory(): RouteDetailViewModel.Factory {
         val container = (application as RuteKuApplication).container
-        RouteDetailViewModel.Factory(
+        return RouteDetailViewModel.Factory(
             tripId = tripId,
             repository = container.tripRepository,
             locationHelper = container.locationHelper
         )
+    }
+
+    val sharedViewModel: RouteDetailViewModel by viewModels {
+        detailViewModelFactory()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

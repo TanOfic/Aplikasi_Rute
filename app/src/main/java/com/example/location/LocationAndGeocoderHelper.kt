@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import kotlin.coroutines.resume
 
@@ -39,12 +40,22 @@ class LocationAndGeocoderHelper(context: Context) {
     @SuppressLint("MissingPermission")
     suspend fun getCurrentLocation(): Location? {
         return try {
-            val fresh = fusedClient.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY,
-                null
-            ).await()
-            fresh ?: fusedClient.lastLocation.await()
-        } catch (_: Exception) {
+            withTimeoutOrNull(5000L) {
+                val fresh = try {
+                    fusedClient.getCurrentLocation(
+                        Priority.PRIORITY_HIGH_ACCURACY,
+                        null
+                    ).await()
+                } catch (_: Throwable) {
+                    null
+                }
+                fresh ?: try {
+                    fusedClient.lastLocation.await()
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+        } catch (_: Throwable) {
             null
         }
     }
@@ -64,13 +75,16 @@ class LocationAndGeocoderHelper(context: Context) {
 
         try {
             fusedClient.requestLocationUpdates(request, callback, Looper.getMainLooper())
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             close(e)
             return@callbackFlow
         }
 
         awaitClose {
-            fusedClient.removeLocationUpdates(callback)
+            try {
+                fusedClient.removeLocationUpdates(callback)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -78,20 +92,33 @@ class LocationAndGeocoderHelper(context: Context) {
         val fallback = String.format(Locale.US, "%.5f, %.5f", latitude, longitude)
         if (!Geocoder.isPresent()) return fallback
         return try {
-            val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                suspendCancellableCoroutine<List<Address>> { cont ->
-                    geocoder.getFromLocation(latitude, longitude, 1) { list ->
-                        if (cont.isActive) cont.resume(list)
+            val addresses = withTimeoutOrNull(4000L) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    suspendCancellableCoroutine<List<Address>> { cont ->
+                        geocoder.getFromLocation(
+                            latitude,
+                            longitude,
+                            1,
+                            object : Geocoder.GeocodeListener {
+                                override fun onGeocode(addresses: MutableList<Address>) {
+                                    if (cont.isActive) cont.resume(addresses)
+                                }
+
+                                override fun onError(errorMessage: String?) {
+                                    if (cont.isActive) cont.resume(emptyList())
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    withContext(Dispatchers.IO) {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocation(latitude, longitude, 1).orEmpty()
                     }
                 }
-            } else {
-                withContext(Dispatchers.IO) {
-                    @Suppress("DEPRECATION")
-                    geocoder.getFromLocation(latitude, longitude, 1).orEmpty()
-                }
-            }
+            }.orEmpty()
             formatAddress(addresses.firstOrNull()) ?: fallback
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             fallback
         }
     }
@@ -100,18 +127,30 @@ class LocationAndGeocoderHelper(context: Context) {
         val trimmed = query.trim()
         if (trimmed.isEmpty() || !Geocoder.isPresent()) return emptyList()
         return try {
-            val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                suspendCancellableCoroutine<List<Address>> { cont ->
-                    geocoder.getFromLocationName(trimmed, maxResults) { list ->
-                        if (cont.isActive) cont.resume(list)
+            val addresses = withTimeoutOrNull(4000L) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    suspendCancellableCoroutine<List<Address>> { cont ->
+                        geocoder.getFromLocationName(
+                            trimmed,
+                            maxResults,
+                            object : Geocoder.GeocodeListener {
+                                override fun onGeocode(addresses: MutableList<Address>) {
+                                    if (cont.isActive) cont.resume(addresses)
+                                }
+
+                                override fun onError(errorMessage: String?) {
+                                    if (cont.isActive) cont.resume(emptyList())
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    withContext(Dispatchers.IO) {
+                        @Suppress("DEPRECATION")
+                        geocoder.getFromLocationName(trimmed, maxResults).orEmpty()
                     }
                 }
-            } else {
-                withContext(Dispatchers.IO) {
-                    @Suppress("DEPRECATION")
-                    geocoder.getFromLocationName(trimmed, maxResults).orEmpty()
-                }
-            }
+            }.orEmpty()
             addresses.mapNotNull { addr ->
                 val label = formatAddress(addr) ?: trimmed
                 GeocodedPlace(
@@ -120,7 +159,7 @@ class LocationAndGeocoderHelper(context: Context) {
                     longitude = addr.longitude
                 )
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             emptyList()
         }
     }

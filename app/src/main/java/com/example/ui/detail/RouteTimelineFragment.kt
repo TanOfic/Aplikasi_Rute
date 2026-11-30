@@ -73,7 +73,9 @@ import com.google.firebase.auth.auth
 
 class RouteTimelineFragment : Fragment() {
 
-    private val viewModel: RouteDetailViewModel by activityViewModels()
+    private val viewModel: RouteDetailViewModel by activityViewModels {
+        (requireActivity() as RouteDetailActivity).detailViewModelFactory()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,

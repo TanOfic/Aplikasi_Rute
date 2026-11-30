@@ -87,7 +87,9 @@ import java.util.TimeZone
 
 class TripFormFragment : Fragment() {
 
-    private val viewModel: TripPlannerViewModel by activityViewModels()
+    private val viewModel: TripPlannerViewModel by activityViewModels {
+        (requireActivity() as TripPlannerActivity).plannerViewModelFactory()
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -610,10 +612,13 @@ class TripFormFragment : Fragment() {
                 item {
                     Button(
                         onClick = {
-                            if (state.reminderMinutesBefore >= 0 &&
+                            val needsNotifPerm = state.reminderMinutesBefore >= 0 &&
                                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                 !NotificationHelper.hasNotificationPermission(context)
-                            ) {
+                            val formLooksFilled = state.title.isNotBlank() &&
+                                state.originName.isNotBlank() &&
+                                state.destinationName.isNotBlank()
+                            if (formLooksFilled && needsNotifPerm) {
                                 notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             } else {
                                 viewModel.saveTrip()

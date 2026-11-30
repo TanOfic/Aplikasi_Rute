@@ -97,6 +97,7 @@ class TripPlannerViewModel(
     fun updateNotes(value: String) = _state.update { it.copy(notes = value) }
     fun updateSyncToCalendar(enabled: Boolean) = _state.update { it.copy(syncToCalendar = enabled) }
     fun setPickerTarget(target: LocationTargetField) = _state.update { it.copy(activePickerTarget = target, searchResults = emptyList()) }
+    fun clearSearchResults() = _state.update { it.copy(searchResults = emptyList()) }
     fun clearError() = _state.update { it.copy(errorMessage = null) }
 
     fun fetchCurrentGpsAsOrigin() {
