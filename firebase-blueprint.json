@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "TripRoute": {
+      "title": "TripRoute",
+      "description": "Saved travel route plan with origin, destination, departure deadline, reminder lead time, and polyline metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID owning this trip."
+        },
+        "title": {
+          "type": "string",
+          "description": "Trip title (1..120 chars)."
+        },
+        "originName": {
+          "type": "string",
+          "description": "Human-readable origin address or label."
+        },
+        "originLat": {
+          "type": "number",
+          "description": "Origin latitude (-90..90)."
+        },
+        "originLng": {
+          "type": "number",
+          "description": "Origin longitude (-180..180)."
+        },
+        "destinationName": {
+          "type": "string",
+          "description": "Human-readable destination address or label."
+        },
+        "destinationLat": {
+          "type": "number",
+          "description": "Destination latitude (-90..90)."
+        },
+        "destinationLng": {
+          "type": "number",
+          "description": "Destination longitude (-180..180)."
+        },
+        "departureTimeMillis": {
+          "type": "integer",
+          "description": "Scheduled departure deadline in epoch milliseconds."
+        },
+        "reminderMinutesBefore": {
+          "type": "integer",
+          "description": "Minutes before departure to trigger reminder notification."
+        },
+        "distanceMeters": {
+          "type": "integer",
+          "description": "Estimated route distance in meters."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Estimated route travel duration in seconds."
+        },
+        "encodedPolyline": {
+          "type": "string",
+          "description": "Optional encoded Google Directions route polyline."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional user trip notes."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the trip is marked completed."
+        },
+        "calendarSynced": {
+          "type": "boolean",
+          "description": "Whether this trip is synced to the device calendar."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "originName",
+        "originLat",
+        "originLng",
+        "destinationName",
+        "destinationLat",
+        "destinationLng",
+        "departureTimeMillis",
+        "reminderMinutesBefore",
+        "distanceMeters",
+        "durationSeconds",
+        "completed",
+        "calendarSynced",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/trips/{tripId}": {
+      "schema": {
+        "$ref": "#/entities/TripRoute"
+      },
+      "description": "User-isolated travel routes and departure schedules synced with Room offline database."
+    }
+  }
+}

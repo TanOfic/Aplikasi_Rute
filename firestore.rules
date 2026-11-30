@@ -1,0 +1,95 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTrip(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.originName is string && data.originName.size() >= 1 && data.originName.size() <= 250 &&
+             data.originLat is number && data.originLat >= -90 && data.originLat <= 90 &&
+             data.originLng is number && data.originLng >= -180 && data.originLng <= 180 &&
+             data.destinationName is string && data.destinationName.size() >= 1 && data.destinationName.size() <= 250 &&
+             data.destinationLat is number && data.destinationLat >= -90 && data.destinationLat <= 90 &&
+             data.destinationLng is number && data.destinationLng >= -180 && data.destinationLng <= 180 &&
+             data.departureTimeMillis is int && data.departureTimeMillis > 0 &&
+             data.reminderMinutesBefore is int && data.reminderMinutesBefore >= 0 && data.reminderMinutesBefore <= 10080 &&
+             data.distanceMeters is int && data.distanceMeters >= 0 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 &&
+             data.completed is bool &&
+             data.calendarSynced is bool &&
+             (!('encodedPolyline' in data) || (data.encodedPolyline is string && data.encodedPolyline.size() <= 20000)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/trips/{tripId} {
+      allow get: if isOwner(userId) && isValidId(tripId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(tripId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'originName', 'originLat', 'originLng',
+                         'destinationName', 'destinationLat', 'destinationLng',
+                         'departureTimeMillis', 'reminderMinutesBefore',
+                         'distanceMeters', 'durationSeconds',
+                         'completed', 'calendarSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'originName', 'originLat', 'originLng',
+                         'destinationName', 'destinationLat', 'destinationLng',
+                         'departureTimeMillis', 'reminderMinutesBefore',
+                         'distanceMeters', 'durationSeconds',
+                         'encodedPolyline', 'notes',
+                         'completed', 'calendarSynced', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTrip(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(tripId) &&
+                       isValidTrip(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'originName', 'originLat', 'originLng',
+                           'destinationName', 'destinationLat', 'destinationLng',
+                           'departureTimeMillis', 'reminderMinutesBefore',
+                           'distanceMeters', 'durationSeconds',
+                           'encodedPolyline', 'notes',
+                           'completed', 'calendarSynced', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly(['calendarSynced', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(tripId);
+    }
+  }
+}

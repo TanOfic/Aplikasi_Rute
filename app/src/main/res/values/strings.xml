@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">RuteKu</string>
+    <string name="tagline">Rencanakan Rute &amp; Jadwal Keberangkatan Tanpa Batas</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="continue_offline">Lanjutkan Offline (Room)</string>
+    <string name="tab_trips">Rute Saya</string>
+    <string name="tab_calendar">Kalender</string>
+    <string name="tab_settings">Pengaturan</string>
+    <string name="add_trip">Buat Rencana Rute</string>
+    <string name="edit_trip">Ubah Rencana Rute</string>
+    <string name="save_trip">Simpan Rute</string>
+    <string name="delete_trip">Hapus Rute</string>
+    <string name="origin_label">Lokasi Asal</string>
+    <string name="destination_label">Lokasi Tujuan</string>
+    <string name="departure_deadline">Deadline Keberangkatan</string>
+    <string name="reminder_before">Pengingat Sebelum Berangkat</string>
+    <string name="sync_calendar_label">Sinkronkan ke Kalender Perangkat</string>
+    <string name="daily_reminder_title">Pengingat Harian</string>
+    <string name="dark_mode_title">Tampilan &amp; Mode Gelap</string>
+    <string name="cloud_sync_title">Sinkronisasi Cloud Otomatis</string>
+    <string name="notif_channel_departure_name">Pengingat Keberangkatan</string>
+    <string name="notif_channel_departure_desc">Notifikasi pengingat sebelum deadline jadwal perjalanan dimulai</string>
+    <string name="notif_channel_daily_name">Pengingat Harian RuteKu</string>
+    <string name="notif_channel_daily_desc">Notifikasi ringkasan perjalanan harian sesuai waktu yang Anda atur</string>
+</resources>
