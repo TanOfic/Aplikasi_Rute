@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">RuteKu</string>
+    <string name="app_name">KANCANI</string>
     <string name="tagline">Rencanakan Rute &amp; Jadwal Keberangkatan Tanpa Batas</string>
     <string name="sign_in_google">Masuk dengan Google</string>
     <string name="continue_offline">Lanjutkan Offline (Room)</string>
@@ -20,6 +20,6 @@
     <string name="cloud_sync_title">Sinkronisasi Cloud Otomatis</string>
     <string name="notif_channel_departure_name">Pengingat Keberangkatan</string>
     <string name="notif_channel_departure_desc">Notifikasi pengingat sebelum deadline jadwal perjalanan dimulai</string>
-    <string name="notif_channel_daily_name">Pengingat Harian RuteKu</string>
+    <string name="notif_channel_daily_name">Pengingat Harian KANCANI</string>
     <string name="notif_channel_daily_desc">Notifikasi ringkasan perjalanan harian sesuai waktu yang Anda atur</string>
 </resources>

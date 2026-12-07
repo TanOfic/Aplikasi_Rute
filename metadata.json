@@ -1,5 +1,5 @@
 {
-  "name": "RuteKu",
+  "name": "KANCANI",
   "description": "Aplikasi perencana dan penyimpan rute perjalanan offline-first dengan Google Maps, pengingat keberangkatan, sinkronisasi kalender, dan cloud sync.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

@@ -554,7 +554,7 @@ class TripListFragment : Fragment() {
                     text = if (hasAnyTrips) {
                         "Ubah kata kunci pencarian atau pilih filter lain."
                     } else {
-                        "Tambahkan rute asal ke tujuan beserta deadline keberangkatan agar RuteKu mengingatkan Anda tepat waktu."
+                        "Tambahkan rute asal ke tujuan beserta deadline keberangkatan agar KANCANI mengingatkan Anda tepat waktu."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

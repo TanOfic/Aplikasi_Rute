@@ -138,7 +138,7 @@ class WelcomeAuthFragment : Fragment() {
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.img_route_hero),
-                            contentDescription = "Ilustrasi Rute Perjalanan RuteKu",
+                            contentDescription = "Ilustrasi Rute Perjalanan KANCANI",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -174,7 +174,7 @@ class WelcomeAuthFragment : Fragment() {
                                 .padding(18.dp)
                         ) {
                             Text(
-                                text = "RuteKu",
+                                text = "KANCANI",
                                 style = MaterialTheme.typography.displaySmall,
                                 color = Color.White
                             )

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "RuteKu"
+rootProject.name = "KANCANI"
 
 include(":app")

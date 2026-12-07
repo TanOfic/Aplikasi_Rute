@@ -113,7 +113,7 @@ object NotificationHelper {
             upcomingCount > 0 ->
                 "Anda memiliki $upcomingCount rencana rute perjalanan aktif."
             else ->
-                "Belum ada perjalanan hari ini. Rencanakan rute perjalanan Anda di RuteKu!"
+                "Belum ada perjalanan hari ini. Rencanakan rute perjalanan Anda di KANCANI!"
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_DAILY)

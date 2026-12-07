@@ -47,7 +47,7 @@ class DeviceCalendarSyncManager(context: Context) {
         val values = ContentValues().apply {
             put(CalendarContract.Events.DTSTART, trip.departureTimeMillis)
             put(CalendarContract.Events.DTEND, endMillis)
-            put(CalendarContract.Events.TITLE, "RuteKu: ${trip.title}")
+            put(CalendarContract.Events.TITLE, "KANCANI: ${trip.title}")
             put(CalendarContract.Events.DESCRIPTION, description)
             put(CalendarContract.Events.EVENT_LOCATION, "${trip.originName} -> ${trip.destinationName}")
             put(CalendarContract.Events.CALENDAR_ID, calendarId)
@@ -94,7 +94,7 @@ class DeviceCalendarSyncManager(context: Context) {
         val durationMs = (trip.durationSeconds.coerceAtLeast(1800L)) * 1000L
         return Intent(Intent.ACTION_INSERT).apply {
             data = CalendarContract.Events.CONTENT_URI
-            putExtra(CalendarContract.Events.TITLE, "RuteKu: ${trip.title}")
+            putExtra(CalendarContract.Events.TITLE, "KANCANI: ${trip.title}")
             putExtra(CalendarContract.Events.EVENT_LOCATION, "${trip.originName} -> ${trip.destinationName}")
             putExtra(
                 CalendarContract.Events.DESCRIPTION,
